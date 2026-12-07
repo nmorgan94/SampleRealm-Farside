@@ -30,13 +30,6 @@
       "cacheVariables": { "CMAKE_BUILD_TYPE": "Release" }
     },
     {
-      "name": "webview",
-      "displayName": "Release with the WebView editor",
-      "description": "Release build using webui/'s WebView editor, to try it; not for shipping",
-      "inherits": "base",
-      "cacheVariables": { "CMAKE_BUILD_TYPE": "Release", "PLUGIN_WEBVIEW_EDITOR": "ON" }
-    },
-    {
       "name": "xcode",
       "displayName": "Xcode project (macOS)",
       "description": "Generate an Xcode project for debugging",
@@ -56,12 +49,6 @@
       "name": "release",
       "displayName": "Release Build",
       "configurePreset": "release",
-      "configuration": "Release"
-    },
-    {
-      "name": "webview",
-      "displayName": "WebView Editor Build",
-      "configurePreset": "webview",
       "configuration": "Release"
     },
     {
@@ -161,14 +148,6 @@
       "steps": [
         { "type": "configure", "name": "release" },
         { "type": "build", "name": "release" }
-      ]
-    },
-    {
-      "name": "webview",
-      "displayName": "Build with the WebView editor (Release)",
-      "steps": [
-        { "type": "configure", "name": "webview" },
-        { "type": "build", "name": "webview" }
       ]
     },
     {

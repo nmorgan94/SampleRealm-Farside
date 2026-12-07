@@ -24,8 +24,20 @@ jobs:
       - uses: actions/cache@v6
         with:
           path: .cpm-cache
-          key: cpm-${{ runner.os }}-${{ hashFiles('CMakeLists.txt', 'cmake/*.cmake', 'webui/package.json') }}
+          key: cpm-${{ runner.os }}-${{ hashFiles('CMakeLists.txt', 'cmake/*.cmake', 'ui/package.json') }}
           restore-keys: cpm-${{ runner.os }}-
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+
+      # The editor's WebView2 headers, as in the README
+      - name: WebView2 package
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          Register-PackageSource -provider NuGet -name nugetRepository -location https://www.nuget.org/api/v2 -Force
+          Install-Package Microsoft.Web.WebView2 -Scope CurrentUser -RequiredVersion 1.0.3485.44 -Source nugetRepository -Force
 
       - name: Build (Release)
         run: cmake --workflow --preset release

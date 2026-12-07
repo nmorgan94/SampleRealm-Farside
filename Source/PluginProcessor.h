@@ -51,13 +51,11 @@ public:
     //==============================================================================
     juce::AudioProcessorValueTreeState& getAPVTS() { return apvts; }
     
-    PeakMeter& getOutputMeter() { return outputMeter; }
     PresetManager& getPresetManager() { return presetManager; }
 
     static PresetManager::Config createPresetConfig();
 
     SpectrumTap& getSpectrumTap() { return spectrumTap; }
-    bool isSpectrumBypassed() const { return apvts.getRawParameterValue (ParameterSpecs::spectrumBypass.id)->load() >= 0.5f; }
 
 private:
     Effect::Settings currentSettings() const;

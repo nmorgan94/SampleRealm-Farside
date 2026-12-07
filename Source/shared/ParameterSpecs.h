@@ -31,14 +31,10 @@ namespace ParameterSpecs
     // dB, on the dry and wet signals together
     inline constexpr Spec outputGain    { "outputGain",    "Output Gain",    Kind::real, -24.0f,   12.0f,    0.0f, 0.1f };
 
-    // A display toggle rather than a musical control: hosts should not automate it, and presets don't hold it
-    inline constexpr Spec spectrumBypass = performanceControl (notAutomatable (toggle ("spectrumBypass", "Spectrum Bypass", false)));
-
     // The host's parameter order
     inline constexpr std::array all { &roomSize, &damping, &width, &mix, &highpassFreq, &lowpassFreq, &drive,
                                       &delaySync, &delayNote, &delayTime, &delayFeedback, &delayLevel, &duck, &outputGain,
-                                      &reverbType, &preDelay,
-                                      &spectrumBypass };
+                                      &reverbType, &preDelay };
 
     static_assert (areValid (all));
 }

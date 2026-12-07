@@ -128,6 +128,31 @@ void Effect::processReverb (int numChannels, int numSamples)
     }
 }
 
+void Effect::measureEchoes (const juce::AudioBuffer<float>& echoesNow, SpectrumTap::Levels& measured) const
+{
+    const auto numSamples = echoesNow.getNumSamples();
+    const auto perSample = 1.0f / static_cast<float> (numSamples);
+
+    // Each echo at the level and the mix's wet gain it's added with, ramped as they are
+    const auto loudest = [&] (int channel)
+    {
+        const auto* samples = echoesNow.getReadPointer (channel);
+        auto level = lastDelayLevel, wetGain = lastGains.wet, peak = 0.0f;
+
+        for (int i = 0; i < numSamples; ++i)
+        {
+            peak = std::max (peak, std::abs (samples[i]) * level * wetGain);
+            level += (settings.delayLevel - lastDelayLevel) * perSample;
+            wetGain += (gains.wet - lastGains.wet) * perSample;
+        }
+
+        return peak;
+    };
+
+    measured.echoLeft = loudest (0);
+    measured.echoRight = echoesNow.getNumChannels() > 1 ? loudest (1) : measured.echoLeft;
+}
+
 void Effect::process (juce::AudioBuffer<float>& buffer, const Transport& transport)
 {
     if (monoIntoStereo)
@@ -175,7 +200,8 @@ void Effect::processChunk (juce::AudioBuffer<float>& buffer)
 
     highpass.process (wet, numChannels, numSamples);
     lowpass.process (wet, numChannels, numSamples);
-    drive.process (wet, numChannels, numSamples);
+    SpectrumTap::Levels measured;
+    measured.drive = drive.process (wet, numChannels, numSamples);
 
     // The line always runs, so its echoes are there when the level comes up
     juce::AudioBuffer<float> echoesNow { echoes.getArrayOfWritePointers(), numChannels, numSamples };
@@ -186,6 +212,9 @@ void Effect::processChunk (juce::AudioBuffer<float>& buffer)
     delay.process (echoesNow);
 
     const auto hasEchoes = lastDelayLevel > 0.0f || settings.delayLevel > 0.0f;
+
+    if (tap != nullptr && hasEchoes)
+        measureEchoes (echoesNow, measured);
 
     // The echoes go into the reverb, and are heard themselves
     auto addEchoes = [&]
@@ -203,8 +232,6 @@ void Effect::processChunk (juce::AudioBuffer<float>& buffer)
     addEchoes();
     lastDelayLevel = settings.delayLevel;
 
-    auto lowestDuckGain = 1.0f;
-
     for (int i = 0; i < numSamples; ++i)
     {
         auto dryPeak = 0.0f;
@@ -216,7 +243,7 @@ void Effect::processChunk (juce::AudioBuffer<float>& buffer)
 
         if (settings.duck > 0.0f)
         {
-            lowestDuckGain = std::min (lowestDuckGain, gain);
+            measured.lowestDuckGain = std::min (measured.lowestDuckGain, gain);
 
             for (int channel = 0; channel < numChannels; ++channel)
                 wet.getWritePointer (channel)[i] *= gain;
@@ -230,7 +257,7 @@ void Effect::processChunk (juce::AudioBuffer<float>& buffer)
     }
 
     if (tap != nullptr)
-        tap->push (buffer, wet, numSamples, lowestDuckGain);
+        tap->push (buffer, wet, numSamples, measured);
 
     for (int channel = 0; channel < numChannels; ++channel)
         buffer.addFrom (channel, 0, wet, channel, 0, numSamples);

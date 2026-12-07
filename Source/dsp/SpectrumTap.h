@@ -1,26 +1,50 @@
 #pragma once
 
-#include <atomic>
+#include <array>
 #include <juce_audio_basics/juce_audio_basics.h>
+#include "Drive.h"
 
 //==============================================================================
-/** Hands the dry and the wet signals, each mixed to mono, and the duck's gain from the audio thread
+/** Hands the dry and the wet signals, each mixed to mono, and what each chunk measured from the audio thread
     to the spectrum display without locking. With no reader it fills up, and the rest is dropped. */
 class SpectrumTap
 {
 public:
     static constexpr int capacity = 48000;
 
+    // Pushes held at once: a quarter of a second, the longest the display waits, in chunks of 32 at 192 kHz
+    static constexpr int levelsCapacity = 2048;
+
+    /** What a chunk measured, or several together. */
+    struct Levels
+    {
+        // The lowest gain the duck gave the wet signal
+        float lowestDuckGain = 1.0f;
+
+        // Each side's loudest echo, as it would be in the output without the duck
+        float echoLeft = 0.0f, echoRight = 0.0f;
+
+        Drive::Sums drive;
+
+        void add (const Levels& other)
+        {
+            lowestDuckGain = std::min (lowestDuckGain, other.lowestDuckGain);
+            echoLeft = std::max (echoLeft, other.echoLeft);
+            echoRight = std::max (echoRight, other.echoRight);
+            drive.add (other.drive);
+        }
+    };
+
     SpectrumTap() = default;
 
     void reset() noexcept
     {
         fifo.reset();
-        duckGain = 1.0f;
+        levelsFifo.reset();
     }
 
-    /** The next samples of each, in as many channels as the dry signal has, and the lowest gain the duck gave the wet signal over them. */
-    void push (const juce::AudioBuffer<float>& dry, const juce::AudioBuffer<float>& wet, int numSamples, float lowestDuckGain) noexcept
+    /** The next samples of each, in as many channels as the dry signal has, and what was measured over them. */
+    void push (const juce::AudioBuffer<float>& dry, const juce::AudioBuffer<float>& wet, int numSamples, const Levels& measured) noexcept
     {
         const auto scope = fifo.write (numSamples);
         const auto numChannels = dry.getNumChannels();
@@ -43,8 +67,7 @@ public:
             mix (destination, *source, scope.startIndex2, scope.blockSize1, scope.blockSize2);
         }
 
-        auto current = duckGain.load();
-        while (lowestDuckGain < current && ! duckGain.compare_exchange_weak (current, lowestDuckGain)) {}
+        levelsFifo.write (1).forEach ([&] (int index) { levels[static_cast<size_t> (index)] = measured; });
     }
 
     /** Calls consume (const float* dry, const float* wet, int) with everything pushed since the last pull, in order. */
@@ -57,13 +80,20 @@ public:
         if (scope.blockSize2 > 0) consume (samples.getReadPointer (0, scope.startIndex2), samples.getReadPointer (1, scope.startIndex2), scope.blockSize2);
     }
 
-    /** The lowest duck gain pushed since the last call. */
-    float readDuckGain() noexcept   { return duckGain.exchange (1.0f); }
+    /** Everything measured since the last call, together. */
+    Levels readLevels() noexcept
+    {
+        Levels together;
+        levelsFifo.read (levelsFifo.getNumReady()).forEach ([&] (int index) { together.add (levels[static_cast<size_t> (index)]); });
+        return together;
+    }
 
 private:
     juce::AbstractFifo fifo { capacity };
     juce::AudioBuffer<float> samples { 2, capacity };
-    std::atomic<float> duckGain { 1.0f };
+
+    juce::AbstractFifo levelsFifo { levelsCapacity };
+    std::array<Levels, levelsCapacity> levels {};
 
     JUCE_DECLARE_NON_COPYABLE (SpectrumTap)
 };

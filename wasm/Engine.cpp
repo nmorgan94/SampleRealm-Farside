@@ -26,8 +26,6 @@ namespace
 
     SpectrumTap spectrumTap;
     SpectrumFrameSource spectrum;
-
-    bool spectrumBypassed()   { return values (ParameterSpecs::spectrumBypass) >= 0.5f; }
 }
 
 WASM_EXPORT (uiInfo) const char* uiInfo()
@@ -45,6 +43,7 @@ WASM_EXPORT (prepare) void prepare (double sampleRate, int channels)
     buffer.clear();
     effect.prepare (sampleRate, maxBlockSize, numChannels, numChannels);
     spectrumTap.reset();
+    effect.setTap (&spectrumTap);
 }
 
 WASM_EXPORT (setParam) void setParam (int index, float value)
@@ -69,7 +68,6 @@ WASM_EXPORT (render) void render (int numSamples)
     juce::AudioBuffer<float> block { buffer.getArrayOfWritePointers(), numChannels, std::clamp (numSamples, 0, maxBlockSize) };
 
     effect.setSettings (makeEffectSettings (values));
-    effect.setTap (spectrumBypassed() ? nullptr : &spectrumTap);
     effect.process (block, transport);
     meter.process (block);
     transport.advance (block.getNumSamples(), currentSampleRate);
@@ -84,7 +82,7 @@ WASM_EXPORT (peak) float peak (int index)
 // The display now as SpectrumFrame::size floats, given how long it's been since the last call
 WASM_EXPORT (frame) const float* frame (double seconds)
 {
-    spectrum.update (spectrumTap, seconds, currentSampleRate, spectrumBypassed());
+    spectrum.update (spectrumTap, seconds, currentSampleRate, transport.bpm);
     return spectrum.getFrame().data();
 }
 

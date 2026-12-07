@@ -2,7 +2,7 @@
 
 #include <PluginTestHelpers.h>
 
-#include "PluginEditor.h"
+#include "PluginProcessor.h"
 
 //==============================================================================
 namespace TestHelpers

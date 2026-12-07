@@ -75,11 +75,7 @@ The reverb itself runs 100% wet, and the dry/wet blend is handled separately, so
 - The wet signal, a red line, over the dry one, a grey shape, each as it is in the output: 96 bands from 20 Hz to 20 kHz, in dB, redrawn at 30 Hz
 - The shared `SpectrumAnalyser`: a full-scale 1 kHz sine reads 0 dB, tilted up 4.5 dB an octave; levels rise at once and fall 24 dB a second
 - A curve along the top shows what the highpass and lowpass let through, flat where a filter is off, and a bar on the right shows how far the duck is holding the wet signal down
-- The plugin, the WebView and the demo draw the same frame (`Source/shared/SpectrumFrame.h`), the demo's from the wasm engine
-
-#### Spectrum Bypass
-
-**Analyser**, in the `...` menu, toggles a `spectrumBypass` parameter that clears the display and stops the audio thread writing to the FIFO, for hosts where the analyzer isn't worth the CPU. Hosts can't automate it, and presets don't hold it.
+- The plugin and the demo draw the same frame (`Source/shared/SpectrumFrame.h`), the demo's from the wasm engine
 
 ### Header
 
@@ -110,21 +106,27 @@ On both, mono or stereo out, from the same layout in or from mono: on a mono tra
   - **macOS**: Xcode or its Command Line Tools (the `xcode` preset needs the full Xcode app)
   - **Windows**: Visual Studio 2022 or later with the "Desktop development with C++" workload
 - Git
+- Node 24+, which builds the editor into the plugin
+- **Windows**: Microsoft's WebView2 package, installed once per machine from Windows PowerShell:
+  ```powershell
+  Register-PackageSource -provider NuGet -name nugetRepository -location https://www.nuget.org/api/v2
+  Install-Package Microsoft.Web.WebView2 -Scope CurrentUser -RequiredVersion 1.0.3485.44 -Source nugetRepository
+  ```
 
 JUCE is fetched automatically at configure time via CPM into `.cpm-cache/`, shared by every preset and by `wasm/` -
 there is no submodule to initialize. A build folder made before the cache needs its `_deps/juce-*` removed first.
 
 The build helpers, core headers, parameter layout, `LabeledSlider`, header, presets, WebView editor, demo frame, worklet,
 Vite config and test helpers come from [SampleRealm-Modules](https://github.com/nmorgan94/SampleRealm-Modules).
-One line in `webui/package.json` says which copy the plugin, wasm and web builds all use:
+One line in `ui/package.json` says which copy the plugin, wasm and web builds all use:
 
 ```json
 "@samplerealm/modules": "github:nmorgan94/SampleRealm-Modules#<full commit id>"
 "@samplerealm/modules": "file:../../SampleRealm-Modules"
 ```
 
-The first is what's committed, never a branch; the second uses a local folder. Run `npm install` in `webui/` after changing it.
-The web demo also needs Emscripten (`brew install emscripten`) and Node 24+.
+The first is what's committed, never a branch; the second uses a local folder. Run `npm install` in `ui/` after changing it.
+The web demo also needs Emscripten (`brew install emscripten`).
 
 ## Commands
 
@@ -138,7 +140,6 @@ workflow configures, builds and, for tests, runs in one go.
 | Run the unit tests | `cmake --workflow --preset unit` |
 | Run the unit tests and pluginval | `cmake --workflow --preset test` |
 | Run all tests against a Release build | `cmake --workflow --preset test-release` |
-| Build the plugin with the WebView editor (Release) | `cmake --workflow --preset webview` |
 | Launch the Standalone app (Debug) | `cmake --build --preset run` |
 | Install for your DAW: **macOS** | Automatic on every build |
 | Install for your DAW: **Windows** | `cmake --build --preset install-windows`, from an administrator prompt |
@@ -166,7 +167,7 @@ Unit tests live in `Tests/` and use [Catch2](https://github.com/catchorg/Catch2)
 `Farside_Tests` executable that links the plugin's code and drives the processor directly, checking
 a snapshot of every parameter as hosts see it, bus layouts, state save and restore, that the output
 stays finite across block sizes and parameter settings, that the classic reverb is still
-`juce::Reverb`, that the editor's knobs follow their parameters, and that every factory preset loads.
+`juce::Reverb`, and that every factory preset loads.
 
 Add a `.cpp` file to `Tests/` and reconfigure to pick it up. SampleRealm-Modules' `PluginTestHelpers.h`,
 included by `Tests/TestHelpers.h`, has helpers for setting parameters and processing buffers. Set `-DENABLE_UNIT_TESTS=OFF` to skip them entirely.
@@ -206,28 +207,27 @@ AU) and `Farside-Windows.tar.gz` (VST3). They are unsigned.
 `Source/shared/ParameterSpecs.h` is the only parameter list, read by the plugin, the wasm engine and
 the web UI. The snapshot test in `Tests/FarsideTests.cpp` pins what hosts and saved sessions see.
 
-## Web Demo and WebView Editor
+## Editor and Web Demo
+
+The editor is `ui/src/Editor.tsx`: React, shown by the plugin in a WebView and by the web demo,
+which plays the DSP in `Source/dsp/` built to WebAssembly. Serve the demo to work on the editor; a
+plugin build embeds it.
 
 | Task | Command |
 |---|---|
 | Build and test the demo (engine and UI tests) | `cd wasm && cmake --workflow --preset wasm` |
-| Serve the demo with live reload at http://localhost:8099 | `cd webui && npm run serve` |
-| Typecheck and test the UI on their own | `cd webui && npm run typecheck && npm test` |
-| Build the plugin with the WebView editor | `cmake --workflow --preset webview` |
+| Serve the demo with live reload at http://localhost:8099 | `cd ui && npm run serve` |
+| Typecheck and test the UI on their own | `cd ui && npm run typecheck && npm test` |
 
 - The demo builds to `wasm/build-wasm/SampleRealm-Farside-<version>/`, named from `COMPANY_NAME`,
   `project()` and `VERSION` in `CMakeLists.txt`. Upload that folder; the site embeds its `index.html` in an iframe.
   [`wasm.yml`](.github/workflows/wasm.yml) builds the same folder on GitHub as an artifact of that name, on every push
   to `main` or by hand: **Actions → Web demo → Run workflow**, or `gh workflow run wasm.yml`.
-- The engine's tests are `webui/test/engine.test.ts`, run by the wasm workflow's `ui` test.
-- The demo's input is made by `webui/src/demo/loop.ts`. For a recording, add it to
-  `webui/public/demo/` as AAC (`.m4a`) so Safari can decode it, and decode it in `startAudio`.
-- The `webview` build installs over the native one; run the `release` workflow to switch back.
-- **Windows**: the `webview` build needs Microsoft's WebView2 package, installed once per machine from Windows PowerShell:
-  ```powershell
-  Register-PackageSource -provider NuGet -name nugetRepository -location https://www.nuget.org/api/v2
-  Install-Package Microsoft.Web.WebView2 -Scope CurrentUser -RequiredVersion 1.0.3485.44 -Source nugetRepository
-  ```
+- The engine's tests are `ui/test/engine.test.ts`, run by the wasm workflow's `ui` test.
+- The demo's input is made by `ui/src/demo/loop.ts`. For a recording, add it to
+  `ui/public/demo/` as AAC (`.m4a`) so Safari can decode it, and decode it in `startAudio`.
+- **... → Low power UI** makes the knobs jump instead of ease, and halves how often the spectrum and meter redraw. It is
+  kept per machine, not per preset.
 - The wasm build patches JUCE (`cmake/patches/juce-wasm.patch` in SampleRealm-Modules) until JUCE fixes its wasm support.
 
 ## Debugging in Xcode

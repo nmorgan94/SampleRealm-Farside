@@ -40,7 +40,6 @@ TEST_CASE_METHOD (ProcessorFixture, "Parameters match the snapshot hosts rely on
         { "outputGain",     1, "Output Gain",     "", -24.0f,   12.0f,  0.1f, 1.0f,    0.0f, { "-24.0", "-6.0", "12.0" }, true,  false },
         { "reverbType",     1, "Reverb Type",     "",  0.0f,     2.0f,  1.0f, 1.0f,    0.0f, { "Classic", "Plate", "Hall" }, false, false },
         { "preDelay",       1, "Pre-Delay",       "",  0.0f,   250.0f,  1.0f, 0.5f,    0.0f, { "0", "63", "250" },        true,  false },
-        { "spectrumBypass", 1, "Spectrum Bypass", "",  0.0f,     1.0f,  1.0f, 1.0f,    0.0f, { "Off", "On", "On" },       false, true  },
     };
 
     const auto& parameters = processor.getParameters();

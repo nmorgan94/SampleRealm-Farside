@@ -1,24 +1,18 @@
 #include "PluginProcessor.h"
-#include "PluginEditor.h"
+#include "FrameClock.h"
+#include "dsp/SpectrumFrameSource.h"
 #include "shared/EffectSettings.h"
 #include <BinaryData.h>
+#include <webview_editor/webview_editor.h>
 
-#if PLUGIN_WEBVIEW_EDITOR
- #include <webview_editor/webview_editor.h>
- #include "dsp/SpectrumFrameSource.h"
- #include "ui/FrameClock.h"
-#endif
+// As EDITOR_WIDTH and EDITOR_HEIGHT in ui/src/Editor.tsx
+static constexpr int editorWidth = 860;
+static constexpr int editorHeight = 520;
 
 //==============================================================================
 AudioPluginAudioProcessor::AudioPluginAudioProcessor()
-     : AudioProcessor (BusesProperties()
-                     #if ! JucePlugin_IsMidiEffect
-                      #if ! JucePlugin_IsSynth
-                       .withInput  ("Input",  juce::AudioChannelSet::stereo(), true)
-                      #endif
-                       .withOutput ("Output", juce::AudioChannelSet::stereo(), true)
-                     #endif
-                       )
+     : AudioProcessor (BusesProperties().withInput  ("Input",  juce::AudioChannelSet::stereo(), true)
+                                        .withOutput ("Output", juce::AudioChannelSet::stereo(), true))
 {
 }
 
@@ -34,10 +28,7 @@ PresetManager::Config AudioPluginAudioProcessor::createPresetConfig()
     config.author        = JucePlugin_Manufacturer;
     config.formatVersion = Parameters::versionHint;
 
-    // The analyser's switch
-    config.ignoredParameterIds = PresetManager::performanceControlIds (ParameterSpecs::all);
-
-    // Factory presets are embedded from Assets/Presets alongside the fonts
+    // Factory presets are embedded from Assets/Presets
     for (int i = 0; i < BinaryData::namedResourceListSize; ++i)
     {
         const auto* resource = BinaryData::namedResourceList[i];
@@ -62,29 +53,17 @@ const juce::String AudioPluginAudioProcessor::getName() const
 
 bool AudioPluginAudioProcessor::acceptsMidi() const
 {
-   #if JucePlugin_WantsMidiInput
-    return true;
-   #else
     return false;
-   #endif
 }
 
 bool AudioPluginAudioProcessor::producesMidi() const
 {
-   #if JucePlugin_ProducesMidiOutput
-    return true;
-   #else
     return false;
-   #endif
 }
 
 bool AudioPluginAudioProcessor::isMidiEffect() const
 {
-   #if JucePlugin_IsMidiEffect
-    return true;
-   #else
     return false;
-   #endif
 }
 
 Effect::Settings AudioPluginAudioProcessor::currentSettings() const
@@ -102,8 +81,8 @@ double AudioPluginAudioProcessor::getTailLengthSeconds() const
 
 int AudioPluginAudioProcessor::getNumPrograms()
 {
-    return 1;   // NB: some hosts don't cope very well if you tell them there are 0 programs,
-                // so this should be at least 1. Presets are managed in the plugin UI instead.
+    // Some hosts don't cope with 0. The presets are the editor's
+    return 1;
 }
 
 int AudioPluginAudioProcessor::getCurrentProgram()
@@ -132,6 +111,7 @@ void AudioPluginAudioProcessor::prepareToPlay (double sampleRate, int samplesPer
 {
     effect.prepare (sampleRate, samplesPerBlock, getTotalNumInputChannels(), getTotalNumOutputChannels());
     spectrumTap.reset();
+    effect.setTap (&spectrumTap);
 }
 
 void AudioPluginAudioProcessor::numChannelsChanged()
@@ -146,27 +126,16 @@ void AudioPluginAudioProcessor::releaseResources()
 
 bool AudioPluginAudioProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
 {
-  #if JucePlugin_IsMidiEffect
-    juce::ignoreUnused (layouts);
-    return true;
-  #else
-    // This is the place where you check if the layout is supported.
-    // In this template code we only support mono or stereo.
-    // Some plugin hosts, such as certain GarageBand versions, will only
-    // load plugins that support stereo bus layouts.
     if (layouts.getMainOutputChannelSet() != juce::AudioChannelSet::mono()
      && layouts.getMainOutputChannelSet() != juce::AudioChannelSet::stereo())
         return false;
 
     // The input matches the output, or is mono into stereo
-   #if ! JucePlugin_IsSynth
     if (layouts.getMainOutputChannelSet() != layouts.getMainInputChannelSet()
      && layouts.getMainInputChannelSet() != juce::AudioChannelSet::mono())
         return false;
-   #endif
 
     return true;
-  #endif
 }
 
 void AudioPluginAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer,
@@ -178,7 +147,6 @@ void AudioPluginAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer,
 
     effect.setSettings (currentSettings());
 
-    effect.setTap (isSpectrumBypassed() ? nullptr : &spectrumTap);
     const auto transport = Transport::from (getPlayHead());
     lastBpm = transport.bpm;
     effect.process (buffer, transport);
@@ -189,35 +157,47 @@ void AudioPluginAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer,
 //==============================================================================
 bool AudioPluginAudioProcessor::hasEditor() const
 {
-    return true; // (change this to false if you choose to not supply an editor)
+    return true;
 }
 
 juce::AudioProcessorEditor* AudioPluginAudioProcessor::createEditor()
 {
-   #if PLUGIN_WEBVIEW_EDITOR
     static_assert (WebViewEditor::updateHz == SpectrumFrame::updateHz, "onTick is the spectrum's timer");
 
-    // As its bytes in base64. The page side is webui/src/plugin/index.tsx
-    auto sendSpectrum = [this, source = std::make_shared<SpectrumFrameSource>(), clock = FrameClock()] (const WebViewEditor::EmitEvent& emit) mutable
-    {
-        if (! source->update (spectrumTap, clock.seconds(), getSampleRate(), isSpectrumBypassed()))
-            return;
+    const auto source = std::make_shared<SpectrumFrameSource>();
 
+    // As its bytes in base64. The page side is ui/src/plugin/index.tsx
+    const auto encoded = [source]
+    {
         const auto& frame = source->getFrame();
-        emit ("spectrum", juce::Base64::toBase64 (frame.data(), frame.size() * sizeof (float)));
+        return juce::Base64::toBase64 (frame.data(), frame.size() * sizeof (float));
+    };
+
+    auto sendSpectrum = [this, source, encoded, clock = FrameClock()] (const WebViewEditor::EmitEvent& emit) mutable
+    {
+        if (source->update (spectrumTap, clock.seconds(), getSampleRate(), lastBpm))
+            emit ("spectrum", encoded());
+    };
+
+    // The frame is sent when it changes, which the first does before the page has loaded: the page asks for it as it stands
+    auto withSpectrum = [encoded] (juce::WebBrowserComponent::Options options)
+    {
+        return options.withNativeFunction ("spectrum", [encoded] (const juce::Array<juce::var>&, juce::WebBrowserComponent::NativeFunctionCompletion complete)
+        {
+            complete (encoded());
+        });
     };
 
     return new WebViewEditor (*this, { .specs = ParameterSpecs::all,
                                        .parameters = apvts,
                                        .presets = &presetManager,
                                        .meter = &outputMeter,
-                                       .width = AudioPluginAudioProcessorEditor::width,
-                                       .height = AudioPluginAudioProcessorEditor::height,
-                                       .background = juce::Colour (CustomLookAndFeel::backgroundTop),
-                                       .onTick = sendSpectrum });
-   #else
-    return new AudioPluginAudioProcessorEditor (*this);
-   #endif
+                                       .width = editorWidth,
+                                       .height = editorHeight,
+                                       // --color-background in ui/src/styles.css
+                                       .background = juce::Colour (0xff070506),
+                                       .onTick = sendSpectrum,
+                                       .withOptions = withSpectrum });
 }
 
 //==============================================================================
@@ -239,7 +219,6 @@ void AudioPluginAudioProcessor::setStateInformation (const void* data, int sizeI
 }
 
 //==============================================================================
-// This creates new instances of the plugin..
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter()
 {
     return new AudioPluginAudioProcessor();

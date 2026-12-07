@@ -1,0 +1,56 @@
+@theme static {
+  /* The demo's controls around the editor keep these */
+  --color-top: #1a1a2e;
+
+  --color-red: #e94560;
+  --color-fg: #f0f0f0;
+
+  /* The editor: night, with the reverb in red and the dry signal pale */
+  --color-space: #070506;
+  --color-panel: rgb(255 255 255 / 2.8%);
+  --color-panel-outline: rgb(255 255 255 / 6%);
+  --color-dim: rgb(240 236 238 / 56%);
+  --color-knob: #2a2326;
+  --color-knob-edge: #0c090a;
+
+  /* For the shared header, overlays, slider and demo frame */
+  --color-background: var(--color-space);
+  --color-widget: #130e10;
+  --color-line: rgb(240 236 238 / 16%);
+  --color-thumb: var(--color-red);
+  --color-clip: var(--color-red);
+  --color-meter-background: var(--color-widget);
+  --color-menu: var(--color-widget);
+  --color-menu-outline: rgb(240 236 238 / 28%);
+  --color-menu-header: var(--color-red);
+  --color-menu-highlight: color-mix(in oklab, var(--color-red) 30%, transparent);
+  --color-header: transparent;
+  --color-title: var(--color-fg);
+  --color-overlay-dim: color-mix(in oklab, var(--color-space) 75%, transparent);
+  --color-overlay-panel: var(--color-widget);
+  --color-overlay-outline: var(--color-menu-outline);
+  --color-input: var(--color-space);
+  --color-input-outline: var(--color-line);
+  --color-input-focus: var(--color-red);
+  --color-input-highlight: color-mix(in oklab, var(--color-red) 40%, transparent);
+  --color-scrollbar: var(--color-red);
+
+  --font-display: Orbitron, var(--font-sans);
+}
+
+@font-face {
+  font-family: Orbitron;
+  font-weight: 400;
+  src: url('../../Assets/Orbitron-Regular.ttf') format('truetype');
+}
+
+@font-face {
+  font-family: Orbitron;
+  font-weight: 700;
+  src: url('../../Assets/Orbitron-Bold.ttf') format('truetype');
+}
+
+body {
+  font-family: var(--font-display);
+  color: var(--color-fg);
+}

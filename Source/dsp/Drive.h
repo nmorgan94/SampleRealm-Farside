@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <cmath>
 #include <utility>
 #include <juce_audio_basics/juce_audio_basics.h>
@@ -27,12 +28,35 @@ public:
     /** Starts the next buffer at the amount that's set. */
     void snap()   { current = target; }
 
-    void process (juce::AudioBuffer<float>& buffer, int numChannels, int numSamples)
+    /** What a buffer was, and became, summed over its samples: how much of it the drive changed into something new. */
+    struct Sums
+    {
+        double clean = 0.0, cross = 0.0, driven = 0.0;
+
+        void add (const Sums& other)
+        {
+            clean += other.clean;
+            cross += other.cross;
+            driven += other.driven;
+        }
+
+        /** The share of the driven signal that isn't a scaled copy of the clean one, from 0 to 1: the harmonics it added. */
+        double harmonics() const
+        {
+            if (clean <= 0.0 || driven <= 0.0)
+                return 0.0;
+
+            return std::sqrt (std::max (0.0, 1.0 - cross * cross / (clean * driven)));
+        }
+    };
+
+    Sums process (juce::AudioBuffer<float>& buffer, int numChannels, int numSamples)
     {
         auto shape = std::exchange (current, target);
+        Sums sums;
 
         if (shape.amount <= 0.0f && target.amount <= 0.0f)
-            return;
+            return sums;
 
         const auto perSample = 1.0f / static_cast<float> (numSamples);
         const Shape step { (target.amount - shape.amount) * perSample, (target.gain - shape.gain) * perSample, (target.makeup - shape.makeup) * perSample };
@@ -45,9 +69,13 @@ public:
             for (int channel = 0; channel < numChannels; ++channel)
             {
                 auto& sample = channels[channel][i];
+                const double clean = sample;
                 sample += shape.amount * (std::tanh (sample * shape.gain) * shape.makeup - sample);
+                sums.add ({ clean * clean, clean * sample, static_cast<double> (sample) * sample });
             }
         }
+
+        return sums;
     }
 
 private:

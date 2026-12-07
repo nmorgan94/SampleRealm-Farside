@@ -87,6 +87,7 @@ private:
 
     void processChunk (juce::AudioBuffer<float>& buffer);
     void processReverb (int numChannels, int numSamples);
+    void measureEchoes (const juce::AudioBuffer<float>& echoesNow, SpectrumTap::Levels& measured) const;
     void resetReverbs();
     static double delaySecondsFor (const Settings& settings, double bpm);
 
