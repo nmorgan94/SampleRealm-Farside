@@ -7,6 +7,11 @@
 #include "dsp/SpectrumTap.h"
 #include <editor/editor.h>
 
+// Only with PLUGIN_LICENSING=moonbase
+#if JUCE_MODULE_AVAILABLE_moonbase
+ #include <moonbase/moonbase.h>
+#endif
+
 //==============================================================================
 class AudioPluginAudioProcessor final : public juce::AudioProcessor
 {
@@ -72,6 +77,10 @@ private:
 
     SpectrumTap spectrumTap;
     PeakMeter outputMeter { getTotalNumOutputChannels() };
+
+   #if JUCE_MODULE_AVAILABLE_moonbase
+    MoonbaseLicence licence;
+   #endif
 
     //==============================================================================
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (AudioPluginAudioProcessor)

@@ -18,23 +18,28 @@
     {
       "name": "debug",
       "displayName": "Debug",
-      "description": "Debug build with symbols",
+      "description": "Debug build with symbols and no licence check",
       "inherits": "base",
-      "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug" }
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug", "PLUGIN_LICENSING": "none" }
     },
     {
       "name": "release",
       "displayName": "Release",
-      "description": "Release build with optimizations",
+      "description": "Release build with optimizations and no licence check, as it ships. Copied into the plug-in folders only when PLUGIN_COPY_RELEASE is ON",
       "inherits": "base",
-      "cacheVariables": { "CMAKE_BUILD_TYPE": "Release" }
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "PLUGIN_LICENSING": "none",
+        "PLUGIN_COPY_AFTER_BUILD": "$penv{PLUGIN_COPY_RELEASE}"
+      }
     },
     {
       "name": "xcode",
       "displayName": "Xcode project (macOS)",
-      "description": "Generate an Xcode project for debugging",
+      "description": "Generate an Xcode project for debugging, with no licence check",
       "inherits": "base",
       "generator": "Xcode",
+      "cacheVariables": { "PLUGIN_LICENSING": "none" },
       "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Darwin" }
     }
   ],

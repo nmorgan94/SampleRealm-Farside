@@ -17,6 +17,8 @@ jobs:
         os: [macos-latest, windows-latest]
     env:
       CMAKE_BUILD_PARALLEL_LEVEL: 4
+      # pluginval's AU test needs the Release plugin installed
+      PLUGIN_COPY_RELEASE: ${{ startsWith(matrix.os, 'macos') && 'ON' || 'OFF' }}
     steps:
       - uses: actions/checkout@v7
 

@@ -23,7 +23,7 @@ AudioPluginAudioProcessor::~AudioPluginAudioProcessor()
 PresetManager::Config AudioPluginAudioProcessor::createPresetConfig()
 {
     PresetManager::Config config;
-    config.fileExtension = ".farside";
+    config.fileExtension = PLUGIN_PRESET_EXTENSION;
     config.userDirectory = PresetManager::getDefaultUserDirectory (JucePlugin_Manufacturer, JucePlugin_Name);
     config.author        = JucePlugin_Manufacturer;
     config.formatVersion = Parameters::versionHint;
@@ -112,6 +112,10 @@ void AudioPluginAudioProcessor::prepareToPlay (double sampleRate, int samplesPer
     effect.prepare (sampleRate, samplesPerBlock, getTotalNumInputChannels(), getTotalNumOutputChannels());
     spectrumTap.reset();
     effect.setTap (&spectrumTap);
+
+   #if JUCE_MODULE_AVAILABLE_moonbase
+    licence.prepare (sampleRate, getTotalNumOutputChannels(), samplesPerBlock);
+   #endif
 }
 
 void AudioPluginAudioProcessor::numChannelsChanged()
@@ -149,7 +153,16 @@ void AudioPluginAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer,
 
     const auto transport = Transport::from (getPlayHead());
     lastBpm = transport.bpm;
+
+   #if JUCE_MODULE_AVAILABLE_moonbase
+    licence.keepInput (buffer, getTotalNumInputChannels());
+   #endif
+
     effect.process (buffer, transport);
+
+   #if JUCE_MODULE_AVAILABLE_moonbase
+    licence.restoreInput (buffer);
+   #endif
 
     outputMeter.process (buffer);
 }
@@ -188,16 +201,22 @@ juce::AudioProcessorEditor* AudioPluginAudioProcessor::createEditor()
         });
     };
 
-    return new WebViewEditor (*this, { .specs = ParameterSpecs::all,
-                                       .parameters = apvts,
-                                       .presets = &presetManager,
-                                       .meter = &outputMeter,
-                                       .width = editorWidth,
-                                       .height = editorHeight,
-                                       // --color-background in ui/src/styles.css
-                                       .background = juce::Colour (0xff070506),
-                                       .onTick = sendSpectrum,
-                                       .withOptions = withSpectrum });
+    WebViewEditor::Plugin plugin { .specs = ParameterSpecs::all,
+                                   .parameters = apvts,
+                                   .presets = &presetManager,
+                                   .meter = &outputMeter,
+                                   .width = editorWidth,
+                                   .height = editorHeight,
+                                   // --color-background in ui/src/styles.css
+                                   .background = juce::Colour (0xff070506),
+                                   .onTick = sendSpectrum,
+                                   .withOptions = withSpectrum };
+
+   #if JUCE_MODULE_AVAILABLE_moonbase
+    licence.addTo (plugin);
+   #endif
+
+    return new WebViewEditor (*this, plugin);
 }
 
 //==============================================================================

@@ -141,7 +141,7 @@ workflow configures, builds and, for tests, runs in one go.
 | Run the unit tests and pluginval | `cmake --workflow --preset test` |
 | Run all tests against a Release build | `cmake --workflow --preset test-release` |
 | Launch the Standalone app (Debug) | `cmake --build --preset run` |
-| Install for your DAW: **macOS** | Automatic on every build |
+| Install for your DAW: **macOS** | Automatic on every Debug build |
 | Install for your DAW: **Windows** | `cmake --build --preset install-windows`, from an administrator prompt |
 | Open in an IDE for debugging: **macOS** | `cmake --preset xcode`, then open `build-xcode/Farside.xcodeproj` |
 | Open in an IDE for debugging: **Windows** | Open `build-debug\Farside.sln` in Visual Studio after a Debug workflow |
@@ -189,8 +189,8 @@ Logs land in `build-debug/pluginval-logs/`. Strictness defaults to 10; use
 pluginval entirely.
 
 On macOS the AU test validates the installed component in `~/Library/Audio/Plug-Ins/Components`,
-since macOS resolves Audio Units through its registry rather than by path, so it needs
-`PLUGIN_COPY_AFTER_BUILD` left on. Steinberg's VST3 conformance validator is off by default, as it
+since macOS resolves Audio Units through its registry rather than by path, so a Release build is
+tested only when `PLUGIN_COPY_RELEASE=ON` is in the environment as it is configured, as CI sets on macOS. Steinberg's VST3 conformance validator is off by default, as it
 pulls ~300MB of SDK for one extra test; enable it with `-DPLUGINVAL_VST3_VALIDATOR=ON`.
 
 ## CI

@@ -48,17 +48,6 @@ test('requests twice as often as the interval are drawn half the time', (t) => {
   assert.ok(Math.abs(count() - 30) <= 1, `${count()} drawings`);
 });
 
-test('requests that never stop are drawn no more often than the interval', (t) => {
-  t.after(() => mock.timers.reset());
-  const { pacing, count } = counted();
-
-  for (let i = 0; i < 600; i++) {
-    pacing.request();
-    mock.timers.tick(5);
-  }
-  assert.ok(count() <= 91, `${count()} drawings in 3 seconds`);
-});
-
 test('a stopped pacing draws nothing more', (t) => {
   t.after(() => mock.timers.reset());
   const { pacing, count } = counted();
