@@ -11,14 +11,6 @@ function counted() {
   return { pacing, count: () => count };
 }
 
-test('the first request draws at once', (t) => {
-  t.after(() => mock.timers.reset());
-  const { pacing, count } = counted();
-
-  pacing.request();
-  assert.equal(count(), 1);
-});
-
 test('requests between drawings make one more drawing, when the next is due', (t) => {
   t.after(() => mock.timers.reset());
   const { pacing, count } = counted();

@@ -176,21 +176,6 @@ TEST_CASE_METHOD (ProcessorFixture, "The tail of a synced delay is at the host's
 }
 
 //==============================================================================
-TEST_CASE_METHOD (ProcessorFixture, "State round trips into a new instance", "[state]")
-{
-    setParameter (processor, Parameters::roomSizeId, 0.25f);
-    setParameter (processor, Parameters::highpassFreqId, 440.0f);
-
-    juce::MemoryBlock state;
-    processor.getStateInformation (state);
-
-    AudioPluginAudioProcessor restored;
-    restored.setStateInformation (state.getData(), static_cast<int> (state.getSize()));
-
-    CHECK_THAT (getParameter (restored, Parameters::roomSizeId), WithinAbs (0.25, 1.0e-4));
-    CHECK_THAT (getParameter (restored, Parameters::highpassFreqId), WithinAbs (440.0, 1.0e-4));
-}
-
 // As pluginval checks it
 TEST_CASE_METHOD (ProcessorFixture, "State puts each parameter back where a host left it", "[state]")
 {

@@ -6,6 +6,7 @@
 #include "dsp/Effect.h"
 #include "dsp/SpectrumTap.h"
 #include <editor/editor.h>
+#include <updates/updates.h>
 
 // Only with PLUGIN_LICENSING=moonbase
 #if JUCE_MODULE_AVAILABLE_moonbase
@@ -62,6 +63,9 @@ public:
 
     SpectrumTap& getSpectrumTap() { return spectrumTap; }
 
+    // Made on first use, which reads its file: an editor's, never the host's scan
+    updates::UpdateCheck& getUpdateCheck();
+
 private:
     Effect::Settings currentSettings() const;
 
@@ -81,6 +85,8 @@ private:
    #if JUCE_MODULE_AVAILABLE_moonbase
     MoonbaseLicence licence;
    #endif
+
+    std::unique_ptr<updates::UpdateCheck> updateCheck;
 
     //==============================================================================
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (AudioPluginAudioProcessor)

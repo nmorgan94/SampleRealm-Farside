@@ -205,6 +205,7 @@ juce::AudioProcessorEditor* AudioPluginAudioProcessor::createEditor()
                                    .parameters = apvts,
                                    .presets = &presetManager,
                                    .meter = &outputMeter,
+                                   .updates = &getUpdateCheck(),
                                    .width = editorWidth,
                                    .height = editorHeight,
                                    // --color-background in ui/src/styles.css
@@ -217,6 +218,14 @@ juce::AudioProcessorEditor* AudioPluginAudioProcessor::createEditor()
    #endif
 
     return new WebViewEditor (*this, plugin);
+}
+
+updates::UpdateCheck& AudioPluginAudioProcessor::getUpdateCheck()
+{
+    if (updateCheck == nullptr)
+        updateCheck = std::make_unique<updates::UpdateCheck> (PLUGIN_UPDATE_PAGE);
+
+    return *updateCheck;
 }
 
 //==============================================================================
