@@ -30,7 +30,7 @@ TEST_CASE_METHOD (ProcessorFixture, "The spectrum tap gets the dry and wet signa
     buffer.applyGain (1, 0, blockSize, 0.5f);
     const auto input = buffer;
 
-    setParameter (processor, Parameters::mixId, 0.75f);
+    setParameter (processor, ParameterSpecs::mix.id, 0.75f);
     process (processor, buffer);
 
     const auto samples = pulled();

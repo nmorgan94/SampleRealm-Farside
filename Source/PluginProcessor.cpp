@@ -26,7 +26,6 @@ PresetManager::Config AudioPluginAudioProcessor::createPresetConfig()
     config.fileExtension = PLUGIN_PRESET_EXTENSION;
     config.userDirectory = PresetManager::getDefaultUserDirectory (JucePlugin_Manufacturer, JucePlugin_Name);
     config.author        = JucePlugin_Manufacturer;
-    config.formatVersion = Parameters::versionHint;
 
     // Factory presets are embedded from Assets/Presets
     for (int i = 0; i < BinaryData::namedResourceListSize; ++i)
@@ -68,10 +67,7 @@ bool AudioPluginAudioProcessor::isMidiEffect() const
 
 Effect::Settings AudioPluginAudioProcessor::currentSettings() const
 {
-    return makeEffectSettings ([this] (const ParameterSpecs::Spec& spec) -> float
-    {
-        return *apvts.getRawParameterValue (spec.id);
-    });
+    return makeEffectSettings ([this] (const ParameterSpecs::Spec& spec) { return parameterValues.valueOf (spec); });
 }
 
 double AudioPluginAudioProcessor::getTailLengthSeconds() const

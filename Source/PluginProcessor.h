@@ -2,7 +2,7 @@
 
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <samplerealm/PeakMeter.h>
-#include "Parameters.h"
+#include "shared/ParameterSpecs.h"
 #include "dsp/Effect.h"
 #include "dsp/SpectrumTap.h"
 #include <editor/editor.h>
@@ -71,7 +71,8 @@ private:
 
     //==============================================================================
     juce::AudioProcessorValueTreeState apvts { *this, nullptr, "Parameters",
-                                               createParameterLayout (ParameterSpecs::all, Parameters::versionHint) };
+                                               createParameterLayout (ParameterSpecs::all) };
+    const ParameterValues parameterValues { apvts, ParameterSpecs::all };
     PresetManager presetManager { apvts, createPresetConfig() };
 
     Effect effect;

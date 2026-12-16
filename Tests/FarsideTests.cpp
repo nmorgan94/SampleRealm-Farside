@@ -43,10 +43,10 @@ TEST_CASE_METHOD (ProcessorFixture, "Output stays finite for any block size, inp
 
     // The drive, the delay at its longest feedback and the duck: all off, then all the way up
     const auto extras = GENERATE (0.0f, 1.0f);
-    setParameter (processor, Parameters::driveId, extras);
-    setParameter (processor, Parameters::delayLevelId, extras);
-    setParameter (processor, Parameters::delayFeedbackId, extras * ParameterSpecs::delayFeedback.max);
-    setParameter (processor, Parameters::duckId, extras);
+    setParameter (processor, ParameterSpecs::drive.id, extras);
+    setParameter (processor, ParameterSpecs::delayLevel.id, extras);
+    setParameter (processor, ParameterSpecs::delayFeedback.id, extras * ParameterSpecs::delayFeedback.max);
+    setParameter (processor, ParameterSpecs::duck.id, extras);
     CAPTURE (extras);
 
     // Sweeps the send path across its range between blocks, as host automation would
@@ -56,8 +56,8 @@ TEST_CASE_METHOD (ProcessorFixture, "Output stays finite for any block size, inp
         {
             CAPTURE (highpassFreq, mix);
 
-            setParameter (processor, Parameters::highpassFreqId, highpassFreq);
-            setParameter (processor, Parameters::mixId, mix);
+            setParameter (processor, ParameterSpecs::highpassFreq.id, highpassFreq);
+            setParameter (processor, ParameterSpecs::mix.id, mix);
 
             auto buffer = makeSineBuffer (2, numSamples, 440.0f, amplitude);
             process (processor, buffer);
@@ -92,7 +92,7 @@ TEST_CASE_METHOD (ProcessorFixture, "A mono track into stereo gets its input on 
     REQUIRE (monoIntoStereo.setBusesLayout ({ { Set::mono() }, { Set::stereo() } }));
     monoIntoStereo.setRateAndBufferSizeDetails (sampleRate, preparedBlock);
     monoIntoStereo.prepareToPlay (sampleRate, preparedBlock);
-    setParameter (monoIntoStereo, Parameters::mixId, 0.0f);
+    setParameter (monoIntoStereo, ParameterSpecs::mix.id, 0.0f);
 
     // Hosts leave whatever was there in the second channel
     auto buffer = makeSineBuffer (2, blockSize, 440.0f, 0.5f);
@@ -117,10 +117,10 @@ TEST_CASE_METHOD (ProcessorFixture, "The tail of a synced delay is at the host's
         }
     };
 
-    setParameter (processor, Parameters::delaySyncId, 1.0f);
-    setParameter (processor, Parameters::delayNoteId, 4.0f);
-    setParameter (processor, Parameters::delayFeedbackId, 0.0f);
-    setParameter (processor, Parameters::delayLevelId, 1.0f);
+    setParameter (processor, ParameterSpecs::delaySync.id, 1.0f);
+    setParameter (processor, ParameterSpecs::delayNote.id, 4.0f);
+    setParameter (processor, ParameterSpecs::delayFeedback.id, 0.0f);
+    setParameter (processor, ParameterSpecs::delayLevel.id, 1.0f);
     const auto atTheDefaultTempo = processor.getTailLengthSeconds();
 
     PlayHead playHead;
